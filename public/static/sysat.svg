@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="56 50 682 240" role="img" aria-label="SYSAT">
+  <title>SYSAT</title>
+  <g fill="#5298ff">
+    <path fill="none" stroke="#5298ff" stroke-width="6.8" d="M72 216V94h59 M94 243h84v-83"/>
+    <circle cx="72" cy="216" r="8.6"/><circle cx="94" cy="243" r="8.6"/>
+    <path fill="none" stroke="#ff4b56" stroke-width="6.8" d="M132 115V64h48 M200 77v84h-37"/>
+    <g fill="#ff4b56">
+      <circle cx="180" cy="64" r="7.7"/><circle cx="200" cy="77" r="7.7"/>
+      <path d="M142 79h46v68h-22v-35h-24z"/>
+    </g>
+    <path d="M87 114h77v110H87z"/>
+    <path id="s" d="M328 189h-30q0-11-12-11h-31q-13 0-13 10v3q0 9 14 9h26q26 0 37 8t11 29v7q0 23-11 31-10 7-37 7h-26q-26 0-35-8t-9-30v-6h29v4q0 12 13 12h36q12 0 12-11v-3q0-10-16-10h-25q-27 0-38-8-10-8-10-30v-5q0-22 10-30t37-8h23q26 0 35 9t10 31z"/>
+    <path id="y" d="M327 189h29l22 41 23-41h28l-38 62v31h-25v-31z"/>
+    <use href="#s" transform="translate(260 84.81) scale(.777 .69925)"/>
+  </g>
+  <g fill="#ff4b56" fill-rule="evenodd">
+    <path d="M523 282l52-133h155v30h-37v103h-56l-10-25h-62l-10 25zm53-54h40l-20-50h-5zm53-49 33 82v-82z"/>
+  </g>
+</svg>

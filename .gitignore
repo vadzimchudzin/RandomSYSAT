@@ -1,0 +1,12 @@
+.data/
+.venv/
+__pycache__/
+*.session*
+.pytest_cache/
+*.pyc
+dist/
+.build/
+node_modules/
+
+.env*
+.vercel/

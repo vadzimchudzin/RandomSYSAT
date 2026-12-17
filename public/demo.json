@@ -1,0 +1,213 @@
+{
+  "group": {
+    "id": "demo",
+    "name": "SYSAT Community",
+    "members": [
+      {
+        "id": "0",
+        "name": "Максим Орлов",
+        "handle": "mx_orlov",
+        "photo": "/static/faces/0.jpg"
+      },
+      {
+        "id": "7",
+        "name": "Ева Лебедева",
+        "handle": "eva_lbd",
+        "photo": "/static/faces/7.jpg"
+      },
+      {
+        "id": "2",
+        "name": "Илья Соколов",
+        "handle": "ilyasokol",
+        "photo": "/static/faces/2.jpg"
+      },
+      {
+        "id": "1",
+        "name": "Анна Волкова",
+        "handle": "anv_wave",
+        "photo": "/static/faces/1.jpg"
+      },
+      {
+        "id": "16",
+        "name": "Денис Петров",
+        "handle": "denis_p",
+        "photo": "/static/faces/16.jpg"
+      },
+      {
+        "id": "13",
+        "name": "Полина Сова",
+        "handle": "sova_po",
+        "photo": "/static/faces/13.jpg"
+      },
+      {
+        "id": "10",
+        "name": "Лео Рэй",
+        "handle": "leo_ray",
+        "photo": "/static/faces/10.jpg"
+      },
+      {
+        "id": "11",
+        "name": "Маша Ким",
+        "handle": "kim_m",
+        "photo": "/static/faces/11.jpg"
+      },
+      {
+        "id": "6",
+        "name": "Марк Ли",
+        "handle": "marklee",
+        "photo": "/static/faces/6.jpg"
+      },
+      {
+        "id": "5",
+        "name": "Алиса Миронова",
+        "handle": "alismir",
+        "photo": "/static/faces/5.jpg"
+      },
+      {
+        "id": "12",
+        "name": "Кирилл Новик",
+        "handle": "novik_kr",
+        "photo": "/static/faces/12.jpg"
+      },
+      {
+        "id": "3",
+        "name": "София Белова",
+        "handle": "sofi_white",
+        "photo": "/static/faces/3.jpg"
+      },
+      {
+        "id": "4",
+        "name": "Олег Котов",
+        "handle": "kotov_o",
+        "photo": "/static/faces/4.jpg"
+      },
+      {
+        "id": "9",
+        "name": "Ника Вуд",
+        "handle": "nika_wood",
+        "photo": "/static/faces/9.jpg"
+      },
+      {
+        "id": "20",
+        "name": "Алекс Кей",
+        "handle": "alexkay",
+        "photo": "/static/faces/20.jpg"
+      },
+      {
+        "id": "15",
+        "name": "Арина Круглова",
+        "handle": "arinak",
+        "photo": "/static/faces/15.jpg"
+      },
+      {
+        "id": "22",
+        "name": "Влад Смирнов",
+        "handle": "vlads",
+        "photo": "/static/faces/22.jpg"
+      },
+      {
+        "id": "17",
+        "name": "Даша Фрост",
+        "handle": "frost_d",
+        "photo": "/static/faces/17.jpg"
+      },
+      {
+        "id": "8",
+        "name": "Павел Ветров",
+        "handle": "veter",
+        "photo": "/static/faces/8.jpg"
+      },
+      {
+        "id": "19",
+        "name": "Юля Назарова",
+        "handle": "naz_yu",
+        "photo": "/static/faces/19.jpg"
+      },
+      {
+        "id": "14",
+        "name": "Антон Кузнецов",
+        "handle": "kzn_anton",
+        "photo": "/static/faces/14.jpg"
+      },
+      {
+        "id": "21",
+        "name": "Вика Мороз",
+        "handle": "vikamoroz",
+        "photo": "/static/faces/21.jpg"
+      },
+      {
+        "id": "18",
+        "name": "Андрей Кравцов",
+        "handle": "kravtsov",
+        "photo": "/static/faces/18.jpg"
+      },
+      {
+        "id": "23",
+        "name": "Лера Лето",
+        "handle": "letolera",
+        "photo": "/static/faces/23.jpg"
+      }
+    ]
+  },
+  "state": {
+    "revision": 0,
+    "selected": [
+      "0",
+      "7",
+      "2",
+      "1",
+      "16",
+      "13",
+      "10",
+      "11",
+      "6",
+      "5",
+      "12",
+      "3",
+      "4",
+      "9",
+      "20",
+      "15",
+      "22",
+      "17",
+      "8",
+      "19",
+      "14",
+      "21",
+      "18",
+      "23"
+    ],
+    "rounds": [
+      "AirPods Pro 2",
+      "Telegram Premium · 1 год",
+      "Сертификат на 5 000 ₽"
+    ],
+    "seconds": 8,
+    "exclude": true,
+    "notify": false,
+    "template": "🏆 Раунд {round} · {prize}\nПоздравляем, {winner}! 🎉",
+    "index": 0,
+    "revealed": false,
+    "history": [],
+    "series": 1,
+    "pictures": [
+      "",
+      "",
+      ""
+    ],
+    "details": [
+      {
+        "description": "",
+        "icon": ""
+      },
+      {
+        "description": "",
+        "icon": ""
+      },
+      {
+        "description": "",
+        "icon": ""
+      }
+    ]
+  }
+}

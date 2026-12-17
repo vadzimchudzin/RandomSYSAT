@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SYSAT — Розыгрыш призов</title>
+    <link rel="stylesheet" href="/static/style.css?v=135" />
+    <script src="/static/storage.js" defer></script>
+    <script src="/static/app.js?v=136" defer></script>
+    <script src="/static/show.js?v=133" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="shell flex">
+        <div class="brand"><img src="/static/sysat.svg?v=131" alt="SYSAT"></div>
+        <nav>
+          <button class="active" data-do="home"><i data-i="shuffle"></i>Розыгрыш</button
+          ><button data-do="history"><i data-i="history"></i>История</button>
+        </nav>
+        <div class="flex gap actions">
+          <button data-do="telegram" class="secondary" id="telegram"></button
+          ><button data-do="settings" class="box" title="Настройки"><i data-i="settings"></i></button>
+        </div>
+      </div>
+    </header>
+    <main class="shell">
+      <section class="stage" id="stage">
+        <canvas id="waves"></canvas>
+        <div class="top flex">
+          <button id="mode" data-do="telegram"></button>
+          <div class="flex gap">
+            <button class="secondary" id="preview" data-do="preview" disabled><i data-i="play"></i>ТВ-анонс</button>
+            <button class="box" id="sound" data-do="sound" title="Звук"></button
+            ><button class="box" id="full" data-do="full" title="На весь экран">
+              <i data-i="maximize"></i>
+            </button>
+          </div>
+        </div>
+        <div class="mainTitle">
+          <div class="eyebrow" id="round"></div>
+          <h1 id="prize"></h1>
+        </div>
+        <div id="window">
+          <div id="strip"></div>
+          <div id="marker"></div>
+          <div id="empty" hidden>Никого не осталось в списке. Проверьте выбор участников.</div>
+        </div>
+        <div id="controls"></div>
+        <div id="caption"></div>
+        <canvas id="confetti"></canvas>
+      </section>
+      <div class="panels">
+        <section class="panel">
+          <div class="flex panelTitle">
+            <h2><i data-i="users"></i>Участники <span id="count"></span></h2>
+            <button class="secondary small" data-do="people"><i data-i="list-filter"></i>Выбрать</button>
+          </div>
+          <div id="people"></div>
+        </section>
+        <section class="panel">
+          <div class="flex panelTitle">
+            <h2><i data-i="gift"></i>Призы и раунды</h2>
+            <button class="secondary small" data-do="add"><i data-i="plus"></i>Добавить</button>
+          </div>
+          <div id="rounds"></div>
+        </section>
+      </div>
+      <footer class="flex">
+        <button data-do="fair"><i data-i="shield-check"></i>Как выбирается победитель?</button
+        ><button data-do="reset"><i data-i="rotate-ccw"></i>Новая серия</button>
+      </footer>
+    </main>
+    <section id="tv" role="dialog" aria-label="Анонс призов" aria-modal="true" hidden>
+      <div class="lights" aria-hidden="true"></div>
+      <div class="flex tvTop">
+        <div id="tvLogo"></div>
+        <span class="tvSignal">Скоро розыгрыш</span>
+        <button id="endPreview" title="Выйти из анонса (Esc)">Выйти <i data-i="x"></i></button>
+      </div>
+      <div class="spotlight">
+        <div class="orbit"><div id="tvGlyph"></div></div>
+        <div class="titleBlock">
+          <div id="tvRound"></div>
+          <div id="tvPrize"></div>
+          <div id="tvDescription"></div>
+        </div>
+      </div>
+      <div class="tvReel" aria-hidden="true"><div id="tvTrack"></div><div class="cursor"></div></div>
+      <div class="tvQueue" id="tvQueue"></div>
+      <div class="tvTime"></div>
+    </section>
+    <dialog id="dialog">
+      <div class="flex modalTitle">
+        <h2 id="modalTitle"></h2>
+        <button class="box" data-do="close" title="Закрыть"><i data-i="x"></i></button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>
