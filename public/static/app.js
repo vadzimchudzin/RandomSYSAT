@@ -114,7 +114,7 @@ function render() {
   modeSound();
   $('mode').textContent = demo ? 'Демо-режим' : 'Telegram';
   $('mode').classList.toggle('live', !demo);
-  $('telegram').innerHTML = tg + (demo ? 'Подключить Telegram' : 'Группа подключена');
+  $('telegram').innerHTML = tg + (demo ? 'Подключить Telegram' : group.channel ? 'Канал подключён' : 'Группа подключена');
   $('telegram').title = 'Telegram';
   const pool = eligible(),
     win = s.revealed,
@@ -172,7 +172,7 @@ function render() {
     '<div style="min-width:0"><span class="truncate">' +
     esc(group.name) +
     '</span><small>' +
-    (demo ? 'Демонстрационная группа' : 'Группа Telegram') +
+    (demo ? 'Демонстрационная группа' : group.channel ? 'Канал Telegram' : 'Группа Telegram') +
     '</small></div>' +
     icon('chevron-right') +
     '</button>' +
@@ -655,10 +655,10 @@ function preferences(section = 'app') {
       '<p class="note">Включайте показ имён и фото с согласия участников. Если выключить, в рулетке будут только призы. ТВ-анонс не выбирает победителя.</p></div>' +
     '<div class="settingsPanel" id="tgPanel">' + connectionFields() + '</div>' +
     '<div class="settingsPanel" id="messagePanel">' +
-      toggle('notify', 'Отправлять результат в группу Telegram', s.notify, demo) +
-      (demo ? '<p>В деморежиме сообщения не отправляются. Подключите группу на вкладке «Telegram».</p>'
+      toggle('notify', 'Публиковать результат в Telegram', s.notify, demo || group.canPost === false) +
+      (demo ? '<p>В деморежиме сообщения не отправляются. Подключите группу или канал на вкладке «Telegram».</p>'
         : '<p>Отправитель — ' + (group.bot ? '@' + esc(group.bot) : 'подключённый аккаунт') +
-          '. Группа: <strong>' + esc(group.name) + '</strong>. До отправки оставьте приложение запущенным.</p>') +
+          '. Получатель: <strong>' + esc(group.name) + '</strong>. До отправки оставьте приложение запущенным.</p>') +
       '<label class="field">Текст сообщения<textarea id="template" maxlength="1000">' +
         esc(s.template) + '</textarea></label>' +
       '<div class="note">{winner} — имя и ник · {prize} — приз · {round} — раунд · {description} — описание приза</div></div>' +
@@ -681,9 +681,13 @@ function unsavedPreferences() {
     $('noRepeat').checked !== s.exclude || Number($('duration').value) !== s.seconds;
 }
 function connectionFields() {
-  if (!group.bot) return '<p>Для подключения настройте SYSAT_PASSWORD, BOT_TOKEN и BOT_CHAT в Vercel. Для списка группы добавьте API_ID и API_HASH. Без них доступны события отдельного бота за последние сутки.</p>' +
+  if (!group.bot) return '<p>Для подключения настройте SYSAT_PASSWORD, BOT_TOKEN и BOT_CHAT в Vercel. Для списка участников добавьте API_ID и API_HASH. Для каналов они обязательны. Без них доступны только события группы за последние сутки.</p>' +
     '<label class="field">Пароль ведущего<input type="password" autocomplete="off" id="operator"></label>' +
     action('bot', 'Подключить Telegram');
+  if (group.channel) return '<p>Канал: ' + esc(group.name) + ' · Загружено подписчиков: ' + group.members.length + '</p>' +
+    '<p class="note">Telegram может вернуть неполный список. В розыгрыше участвуют только выбранные из загруженных подписчиков.</p>' +
+    (group.canPost ? '' : '<p>Для публикации дайте боту право отправлять сообщения в канал и обновите список.</p>') +
+    action('sync', 'Обновить подписчиков') + action('disconnect', 'Отключить бота', 'secondary');
   return '<p>' + esc(group.name) + ' · ' + group.members.length + ' участников · ' +
     (group.mode === 'roster' ? 'Список группы' : 'По событиям') + '</p>' +
     (group.more ? '<p>Есть ещё события. Обновите список повторно.</p>' : '') +
@@ -727,7 +731,7 @@ async function handle(key, el) {
       if (!demo && !showFaces()) return modal('Что показать в ТВ-анонсе?',
         '<p><strong>' + esc(group.name) + '</strong> · Участников: ' + count + '</p>' +
         '<p>В рулетке появятся имена и доступные фото. Включайте показ с согласия участников.</p>' +
-        '<p class="note">Выбор можно изменить в настройках этой группы → «Розыгрыш и ТВ».</p>' +
+        '<p class="note">Выбор можно изменить в настройках Telegram-группы или канала → «Розыгрыш и ТВ».</p>' +
         action('preview:faces', 'Показать участников') + action('preview:prizes', 'Только призы', 'secondary'));
       return startPreview(showFaces());
     }

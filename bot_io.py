@@ -19,7 +19,7 @@ class Bot:
         if not isinstance(token, str) or not re.fullmatch(r'\d+:[\w-]{20,100}', token, re.ASCII):
             raise BotError('Проверьте токен от @BotFather.')
         if not isinstance(chat, str) or not re.fullmatch(r'-\d{1,20}|@[a-zA-Z0-9_]{4,32}', chat):
-            raise BotError('Укажите @имя группы или её числовой ID со знаком минус.')
+            raise BotError('Укажите @имя группы/канала или числовой ID со знаком минус.')
         self._session = None
         if mode == 'roster':
             if not isinstance(api_id, str) or not re.fullmatch(r'[1-9][0-9]{0,9}', api_id) or int(api_id) > 2147483647:
@@ -35,8 +35,11 @@ class Bot:
         if mode == 'events' and self.call('getWebhookInfo')['url']:
             raise BotError('Бот использует webhook. Создайте отдельного бота для SYSAT.')
         group = self.call('getChat', chat_id=chat)
-        if group['type'] not in ('group', 'supergroup'):
-            raise BotError('Выберите группу, а не канал или личный чат.')
+        self.channel = group['type'] == 'channel'
+        if self.channel and mode != 'roster':
+            raise BotError('Для импорта подписчиков канала задайте API_ID и API_HASH в Vercel и повторите деплой.')
+        if group['type'] not in ('group', 'supergroup', 'channel'):
+            raise BotError('Выберите группу или канал, а не личный чат.')
         self.uid = me['id']
         self.chat = group['id']
         self.title = group['title']
@@ -52,11 +55,19 @@ class Bot:
         except HTTPError as exc:
             message = {401: 'Неверный токен.', 409: 'Бот уже занят другим приложением.',
                        429: 'Лимит Telegram. Повторите позже.'}.get(exc.code)
-            raise BotError(message or 'Проверьте ID группы и права бота в ней.') from None
+            raise BotError(message or 'Проверьте ID группы или канала и права бота.') from None
         except (OSError, ValueError, KeyError):
             raise ValueError('Нет ответа Telegram. Проверьте подключение.') from None
 
+    def _admin(self):
+        member = self.call('getChatMember', chat_id=self.chat, user_id=self.uid)
+        if member['status'] != 'administrator':
+            raise BotError('Назначьте бота администратором группы или канала.')
+        return member
+
     def send(self, body):
+        if self.channel and not self._admin().get('can_post_messages'):
+            raise BotError('Дайте боту право публиковать сообщения в канале.')
         self.call('sendMessage', chat_id=self.chat, text=body, link_preview_options={'is_disabled': True})
 
     async def _users(self, tg):
@@ -67,7 +78,7 @@ class Bot:
         users = {str(u.id): u async for u in tg.iter_participants(self.chat)
                  if not u.bot and not u.deleted}
         if not users:
-            raise BotError('Telegram не вернул участников. Проверьте группу и права бота.')
+            raise BotError('Telegram не вернул участников. Проверьте права бота на просмотр списка.')
         return users
 
     async def _participants(self):
@@ -92,18 +103,19 @@ class Bot:
         except errors.ApiIdInvalidError:
             raise BotError('Проверьте API ID и API Hash на my.telegram.org.') from None
         except (errors.ChatAdminRequiredError, errors.ChannelPrivateError, ValueError):
-            raise BotError('Список недоступен. Проверьте ID группы и права бота.') from None
+            raise BotError('Список недоступен. Проверьте ID группы или канала и права бота.') from None
         except (OSError, asyncio.TimeoutError):
             raise BotError('Нет соединения с Telegram. Повторите импорт позже.') from None
         except Exception:
             raise BotError('Не удалось загрузить список через MTProto. Проверьте данные бота и приложения.') from None
 
     def sync(self):
-        if self.call('getChatMember', chat_id=self.chat, user_id=self.uid)['status'] != 'administrator':
-            raise BotError('Добавьте бота в группу и назначьте администратором.')
+        admin = self._admin()
         if self._session is not None:
             return dict(id=self.key, name=self.title, bot=self.name, chat=str(self.chat),
-                        mode='roster', **asyncio.run(self._roster()))
+                        mode='roster', channel=self.channel,
+                        canPost=not self.channel or bool(admin.get('can_post_messages')),
+                        **asyncio.run(self._roster()))
         return dict(id=self.key, name=self.title, bot=self.name, chat=str(self.chat),
                     mode='events', members=[])
 

@@ -36,6 +36,7 @@ async function openDraw(next) {
   next ??= seed.group;
   const saved = await record(next.id);
   const state = saved?.state ?? seed.state;
+  if (next.canPost === false) state.notify = false;
   const known = new Set(saved?.group.members.map(m => m.id));
   const selected = new Set(saved ? state.selected : []);
   state.selected = next.members.map(m => m.id).filter(id => !known.has(id) || selected.has(id));
