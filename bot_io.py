@@ -48,18 +48,20 @@ class Bot:
         self.name = me['username']
         self.key = f"bot-{me['id']}-{self.chat}"
 
-    def call(self, method, *, jpeg=None, **payload):
+    def call(self, method, *, media=None, **payload):
         url = f'https://api.telegram.org/bot{self._token}/{method}'
-        if jpeg is None:
+        if media is None:
             data, content_type = json.dumps(payload).encode(), 'application/json'
         else:
+            field, extension, mime = (('animation', 'gif', 'image/gif') if method == 'sendAnimation'
+                                      else ('photo', 'jpg', 'image/jpeg'))
             boundary = secrets.token_hex(24)
             content_type = 'multipart/form-data; boundary=' + boundary
             fields = ''.join(f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'
                              for key, value in payload.items())
-            header = (fields + f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; '
-                      'filename="prize.jpg"\r\nContent-Type: image/jpeg\r\n\r\n')
-            data = header.encode() + jpeg + f'\r\n--{boundary}--\r\n'.encode()
+            header = (fields + f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; '
+                      f'filename="prize.{extension}"\r\nContent-Type: {mime}\r\n\r\n')
+            data = header.encode() + media + f'\r\n--{boundary}--\r\n'.encode()
         req = Request(url, data, {'Content-Type': content_type})
         try:
             with urlopen(req, timeout=12) as response:
@@ -81,18 +83,26 @@ class Bot:
         if self.channel and not self._admin().get('can_post_messages'):
             raise BotError('Дайте боту право публиковать сообщения в канале.')
         if picture:
-            prefix = 'data:image/jpeg;base64,'
-            if not isinstance(picture, str) or not picture.startswith(prefix):
+            if not isinstance(picture, str):
+                raise BotError('Выберите фото приза заново.')
+            header, _, encoded = picture.partition(',')
+            if header == 'data:image/gif;base64':
+                method, signatures = 'sendAnimation', (b'GIF87a', b'GIF89a')
+            elif header == 'data:image/jpeg;base64':
+                method, signatures = 'sendPhoto', (b'\xff\xd8\xff',)
+            else:
                 raise BotError('Выберите фото приза заново.')
             if len(body) > 1024:
                 raise BotError('Сократите подпись к фото до 1024 символов.')
             try:
-                jpeg = base64.b64decode(picture[len(prefix):], validate=True)
+                media = base64.b64decode(encoded, validate=True)
             except ValueError:
                 raise BotError('Не удалось прочитать фото приза.') from None
-            if not jpeg.startswith(b'\xff\xd8\xff'):
+            if method == 'sendAnimation' and len(media) > 2 * 1024 * 1024:
+                raise BotError('Выберите GIF до 2 МБ.')
+            if not media.startswith(signatures):
                 raise BotError('Выберите фото приза заново.')
-            return self.call('sendPhoto', jpeg=jpeg, chat_id=self.chat, caption=body)
+            return self.call(method, media=media, chat_id=self.chat, caption=body)
         self.call('sendMessage', chat_id=self.chat, text=body, link_preview_options={'is_disabled': True})
 
     async def _users(self, tg):

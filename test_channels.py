@@ -84,3 +84,23 @@ class PhotoTests(unittest.TestCase):
             with self.assertRaises(BotError):
                 bot.send(body, picture)
         request.assert_called_once()
+
+    @patch('bot_io.urlopen')
+    def test_gif_animation(self, request):
+        import base64
+        from io import BytesIO
+        bot = Bot.__new__(Bot)
+        bot.channel, bot.chat, bot._token = False, -42, 'test'
+        request.return_value.__enter__.return_value = BytesIO(b'{"result":{}}')
+        gif = bytes.fromhex('47494638396101000100800000000000ffffff'
+                            '21f904000a0000002c0000000001000100000202440100'
+                            '21f904000a0000002c00000000010001000002024c01003b')
+        bot.send('Победитель', 'data:image/gif;base64,' + base64.b64encode(gif).decode())
+        req = request.call_args.args[0]
+        self.assertTrue(req.full_url.endswith('/sendAnimation'))
+        self.assertIn(b'name="animation"; filename="prize.gif"', req.data)
+        self.assertIn(b'Content-Type: image/gif\r\n\r\n' + gif, req.data)
+        self.assertIn('Победитель'.encode(), req.data)
+        with self.assertRaises(BotError):
+            bot.send('winner', 'data:image/gif;base64,/9j/2Q==')
+        request.assert_called_once()

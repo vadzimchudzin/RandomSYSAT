@@ -557,8 +557,27 @@ function previewPhoto() {
 }
 async function choosePhoto(file) {
   if (!file) return;
+  // Canvas would flatten an animated GIF to its first frame.
+  if (file.type === 'image/gif') {
+    if (file.size > 2 * 1024 * 1024) return toast('Выберите GIF до 2 МБ.');
+    const reader = new FileReader();
+    const source = await new Promise(resolve => {
+      reader.onloadend = () => resolve(reader.result);
+      reader.readAsDataURL(file);
+    });
+    if (!/^data:image\/gif;base64,R0lGOD[dl]h/.test(source)) return toast('Не удалось прочитать GIF.');
+    const image = new Image();
+    image.src = source;
+    try {
+      await image.decode();
+    } catch {
+      return toast('Не удалось прочитать GIF.');
+    }
+    draftPicture = source;
+    return previewPhoto();
+  }
   if (file.size > 20 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
-    return toast('Выберите JPG, PNG или WebP до 20 МБ.');
+    return toast('Выберите JPG, PNG или WebP до 20 МБ · GIF до 2 МБ.');
   const bitmap = await createImageBitmap(file).catch(() => null);
   if (!bitmap) return toast('Не удалось прочитать изображение.');
   const canvas = document.createElement('canvas');
@@ -593,9 +612,9 @@ function prizes(i, copy = false) {
       esc(s.rounds[i] || '') + '"></label>' +
     '<label class="field">Описание для ТВ-анонса<input type="text" id="description" maxlength="120" placeholder="Модель, цвет или условия получения" value="' +
       esc(detail.description) + '"></label>' +
-    '<div class="photoField"><div id="photoSample"></div><div><label class="secondary small">Выбрать фото' +
-      '<input type="file" id="photoFile" accept="image/jpeg,image/png,image/webp" hidden></label>' +
-      '<button id="clearPhoto" type="button">Убрать фото</button><small>JPG, PNG или WebP до 20 МБ</small></div></div>' +
+    '<div class="photoField"><div id="photoSample"></div><div><label class="secondary small">Выбрать фото или GIF' +
+      '<input type="file" id="photoFile" accept="image/jpeg,image/png,image/webp,image/gif" hidden></label>' +
+      '<button id="clearPhoto" type="button">Убрать фото</button><small>JPG, PNG или WebP до 20 МБ · GIF до 2 МБ</small></div></div>' +
     '<div class="field">Значок без фото<div class="glyphPicker">' +
       Object.entries(prizeIcons).map(([value, label]) =>
         '<label title="' + label + '"><input type="radio" name="glyph" aria-label="' + label + '" value="' + value + '" ' +
@@ -666,7 +685,7 @@ function preferences(section = 'app') {
       (demo ? '<p>В деморежиме сообщения не отправляются. Подключите группу или канал на вкладке «Telegram».</p>'
         : '<p>Отправитель — ' + (group.bot ? '@' + esc(group.bot) : 'подключённый аккаунт') +
           '. Получатель: <strong>' + esc(group.name) + '</strong>. До отправки оставьте приложение запущенным.</p>') +
-      '<p class="note">Если у приза есть фото, бот отправит его с текстом в подписи (до 1024 символов). Без фото отправит только текст.</p>' +
+      '<p class="note">Если у приза есть фото или GIF, бот отправит файл с текстом в подписи (до 1024 символов). Без фото отправит только текст.</p>' +
       '<label class="field">Текст сообщения<textarea id="template" maxlength="1000">' +
         esc(s.template) + '</textarea></label>' +
       '<div class="note">{winner} — имя и ник · {prize} — приз · {round} — раунд · {description} — описание приза</div></div>' +
