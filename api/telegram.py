@@ -2,6 +2,7 @@ import os
 import secrets
 from flask import Flask, jsonify, request
 from bot_io import Bot
+from shared_profile import profile
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 4_000_000
@@ -16,11 +17,15 @@ def telegram():
     if not secrets.compare_digest(request.headers.get('Authorization', ''), 'Bearer ' + password.encode().hex()):
         return jsonify(error='Неверный пароль ведущего.'), 403
     data = request.get_json()
-    if not isinstance(data, dict) or data.get('action') not in ('sync', 'send'):
+    if not isinstance(data, dict) or data.get('action') not in ('sync', 'send', 'profile', 'save', 'deliver'):
         return jsonify(error='Неверная команда.'), 400
     try:
         mode = 'roster' if os.getenv('API_ID') or os.getenv('API_HASH') else 'events'
-        bot = Bot(token, chat, mode=mode, api_id=os.getenv('API_ID'), api_hash=os.getenv('API_HASH'))
+        def make_bot():
+            return Bot(token, chat, mode=mode, api_id=os.getenv('API_ID'), api_hash=os.getenv('API_HASH'))
+        if data['action'] in ('profile', 'save', 'deliver'):
+            return profile(data, token, chat, make_bot)
+        bot = make_bot()
         previous = data.get('group') or {}
         if data['action'] == 'send':
             if previous.get('id') != bot.key or not isinstance(data.get('body'), str):

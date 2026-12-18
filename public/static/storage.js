@@ -1,6 +1,7 @@
 'use strict';
-// One operator per browser. Telegram credentials never enter persistent browser storage.
+// Shared profiles use server revisions; demo and standalone mode use IndexedDB. Telegram credentials never enter persistent browser storage.
 let operatorPassword = '';
+let shared = false;
 const database = new Promise((resolve, reject) => {
   const req = indexedDB.open('sysat', 1);
   req.onupgradeneeded = () => req.result.createObjectStore('draws');
@@ -18,34 +19,62 @@ async function record(key, value) {
   });
 }
 
-async function telegram(action, previous, body) {
+async function telegram(action, payload = {}) {
   const auth = Array.from(new TextEncoder().encode(operatorPassword),
     n => n.toString(16).padStart(2, '0')).join('');
   const response = await fetch('/api/telegram', {
-    method: 'POST',
+    method: 'POST', keepalive: !!payload.waitFor,
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + auth },
-    body: JSON.stringify({ action, group: previous, body }),
+    body: JSON.stringify({ action, ...payload }),
   });
-  const result = await response.json();
+  if (response.status === 413) throw new Error('Профиль слишком большой. Уменьшите фото призов.');
+  const result = await response.json().catch(() => { throw new Error('Сервер не ответил. Проверьте соединение.'); });
+  if (response.status === 409 && shared) {
+    const current = await telegram('profile');
+    if (current.snapshot) {
+      $('dialog').close();
+      loadState(current.snapshot);
+    }
+  }
   if (!response.ok) throw new Error(result.error || 'Ошибка Telegram');
   return result;
 }
 
-async function openDraw(next) {
+async function persist(snapshot, revision) {
+  if (shared) {
+    const result = await telegram('save', { snapshot, revision });
+    snapshot.state.revision = result.revision;
+  } else {
+    snapshot.state.revision++;
+    await record(snapshot.group.id, snapshot);
+  }
+}
+
+async function openDraw(next, previous) {
   const seed = await (await fetch('/demo.json')).json();
   next ??= seed.group;
-  const saved = await record(next.id);
+  let saved = shared ? previous : await record(next.id);
+  const revision = saved?.state.revision ?? 0;
+  if (shared && !saved) {
+    const local = await record(next.id);
+    if (local && confirm('Перенести локальные настройки, призы и историю в общий профиль? Их увидят все ведущие.')) {
+      saved = local;
+      for (const item of saved.state.history) {
+        if (['pending', 'sending'].includes(item.status)) item.status = 'unknown';
+      }
+    }
+  }
   const state = saved?.state ?? seed.state;
+  if (next.bot && (!saved || saved.group.canPost === false)) state.notify = next.canPost !== false;
   if (next.canPost === false) state.notify = false;
   const known = new Set(saved?.group.members.map(m => m.id));
   const selected = new Set(saved ? state.selected : []);
   state.selected = next.members.map(m => m.id).filter(id => !known.has(id) || selected.has(id));
   for (const item of state.history) {
-    if (item.status === 'sending') item.status = 'unknown';
+    if (!shared && item.status === 'sending') item.status = 'unknown';
   }
   const result = { group: next, state };
-  state.revision++;
-  await record(next.id, result);
+  await persist(result, revision);
   return result;
 }
 
@@ -60,21 +89,49 @@ function pick(pool) {
 async function api(action, data = {}) {
   return navigator.locks.request('sysat-draw', async () => {
     if (action === 'state') return openDraw();
-    const saved = await record(group.id);
+    if (action === 'bot') {
+      operatorPassword = data.password;
+      const profile = await telegram('profile');
+      shared = profile.shared;
+      if (profile.snapshot) return profile.snapshot;
+      const previous = shared ? null : await record('lastBot');
+      try {
+        const next = await telegram('sync', { group: previous });
+        if (!shared) await record('lastBot', next);
+        return await openDraw(next);
+      } catch (e) {
+        shared = false;
+        throw e;
+      }
+    }
+    if (action === 'refresh' || (shared && action === 'delivery')) {
+      if (!shared || demo) return;
+      const revision = s.revision;
+      const result = await telegram(action === 'delivery' ? 'deliver' : 'profile', { revision });
+      if (!result.shared) throw new Error('Общее хранилище отключено.');
+      if (result.snapshot && s.revision === revision) {
+        if (editingProfile()) return;
+        loadState(result.snapshot);
+        if ($('dialog').open && $('tgPanel') && !$('tgPanel').hidden) preferences('tg');
+        if ($('dialog').open && $('historyItems')) historyItems();
+      }
+      return;
+    }
+    const saved = shared ? structuredClone({ group, state: s }) : await record(group.id);
     const state = saved.state;
     if (state.revision !== s.revision) throw new Error('Список изменился в другой вкладке. Обновите страницу.');
     const pending = state.history.find(h => h.status === 'pending');
-    if (['bot', 'sync', 'disconnect'].includes(action)) {
-      if (pending) throw new Error('Дождитесь отправки результата.');
+    if (['sync', 'disconnect'].includes(action)) {
+      if (pending || state.history.some(h => h.status === 'sending')) throw new Error('Дождитесь отправки результата.');
       if (action === 'disconnect') {
         operatorPassword = '';
+        shared = false;
         return openDraw();
       }
-      if (action === 'bot') operatorPassword = data.password;
-      const previous = action === 'bot' ? (await record('lastBot')) : group;
-      const next = await telegram('sync', previous);
-      await record('lastBot', next);
-      return openDraw(next);
+      const next = await telegram('sync', { group });
+      if (next.id !== group.id) throw new Error('Адресат изменился. Подключитесь заново.');
+      if (!shared) await record('lastBot', next);
+      return openDraw(next, saved);
     }
     const now = Date.now() / 1000;
     if (action === 'delivery') {
@@ -82,14 +139,16 @@ async function api(action, data = {}) {
         pending.status = 'sending';
         await record(group.id, saved);
         try {
-          await telegram('send', { id: group.id }, pending.body);
+          await telegram('send', { group: { id: group.id }, body: pending.body });
           pending.status = 'sent';
-        } catch {
+        } catch (e) {
+          pending.error = e.message;
           pending.status = 'unknown';
         }
         await record(group.id, saved);
       }
-      return Object.fromEntries(state.history.map(h => [h.id, h.status]));
+      s.history = state.history;
+      return;
     }
     if (action === 'settings') {
       const { upload, ...settings } = data;
@@ -118,12 +177,18 @@ async function api(action, data = {}) {
       state.index = 0;
       state.revealed = false;
     } else if (action === 'retry') {
-      const item = state.history.find(h => h.id === data.id && ['failed','unknown'].includes(h.status));
+      const item = state.history.find(h => h.id === data.id && ['failed','unknown','off'].includes(h.status));
       if (!item) throw new Error('Проверьте статус сообщения.');
-      Object.assign(item, { status: 'pending', due: now });
+      Object.assign(item, { status: 'pending', due: now, error: '' });
     } else throw new Error('Действие недоступно.');
-    state.revision++;
-    await record(group.id, saved);
+    await persist(saved, s.revision);
+    if (shared && ['draw', 'retry'].includes(action)) {
+      const item = state.history.find(h => h.id === (data.id || state.history[0].id));
+      if (item.status === 'pending') {
+        // If this request is interrupted, scheduleCheck resumes from the saved queue.
+        telegram('deliver', { waitFor: item.id }).catch(() => {});
+      }
+    }
     return state;
   });
 }

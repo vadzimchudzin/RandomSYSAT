@@ -1,15 +1,15 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 const icon = (name) =>
-  '<svg class="icon" aria-hidden="true"><use href="/static/icons.svg#' + name + '"/></svg>';
+  '<svg class="icon" aria-hidden="true"><use href="/static/icons.svg#' + esc(name) + '"/></svg>';
 const tg =
   '<svg viewBox="0 0 32 32" class="tg"><circle cx="16" cy="16" r="16" fill="#29a9eb"/><path fill="white" d="M6 15.6 24 8.5q1.2-.4.9 1.3L22 23q-.3 1.3-1.7.5L14 19q-.5-.4.3-1.2l6-5.7q.7-.9-.4-.3l-8.2 5.3q-.7.5-1.7.2l-4-1q-1-.2 0-.7"/></svg>';
-document.querySelectorAll('[data-i]').forEach((el) => (el.outerHTML = icon(el.dataset.i)));
 const esc = (value) =>
   String(value).replace(
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
+document.querySelectorAll('[data-i]').forEach((el) => (el.outerHTML = icon(el.dataset.i)));
 const pad = (n) => String(n).padStart(2, '0');
 const initials = (m) =>
   esc(
@@ -112,7 +112,7 @@ function render() {
   $('preview').disabled = s.index + Number(s.revealed) >= s.rounds.length;
   $('preview').title = $('preview').disabled ? 'Все призы разыграны — начните новую серию' : 'Зациклить анонс на весь экран';
   modeSound();
-  $('mode').textContent = demo ? 'Демо-режим' : 'Telegram';
+  $('mode').textContent = demo ? 'Демо-режим' : shared ? 'Общий профиль' : 'Локально';
   $('mode').classList.toggle('live', !demo);
   $('telegram').innerHTML = tg + (demo ? 'Подключить Telegram' : group.channel ? 'Канал подключён' : 'Группа подключена');
   $('telegram').title = 'Telegram';
@@ -255,21 +255,27 @@ function caption() {
       (s.notify ? 'Автоотправка в Telegram' : '1 победитель');
   }
 }
+function editingProfile() {
+  return $('dialog').open && !$('historyItems') &&
+    (!$('tgPanel') || $('tgPanel').hidden || unsavedPreferences());
+}
 function scheduleCheck() {
   clearTimeout(poll);
-  if (!s.history.some((h) => ['pending', 'sending'].includes(h.status))) return;
+  const waiting = s.history.some(h => ['pending', 'sending'].includes(h.status));
+  if (demo || (!shared && !waiting)) return;
   poll = setTimeout(async () => {
     try {
-      const data = await api('delivery');
-      s.history.forEach((h) => {
-        if (data[h.id]) h.status = data[h.id];
-      });
+      if (busy || spinning || (!waiting && document.hidden)) return;
+      if (!waiting && editingProfile()) return;
+      await api(waiting ? 'delivery' : 'refresh');
       if (!spinning) caption();
       if ($('dialog').open && $('historyItems')) historyItems();
+    } catch (e) {
+      toast(e.message);
     } finally {
       scheduleCheck();
     }
-  }, 1600);
+  }, waiting ? 1600 : 5000);
 }
 
 function strip(win = false) {
@@ -535,8 +541,9 @@ function historyItems() {
           statusText[h.status] +
           '</div>' +
           (h.status !== 'off' ? '<p class="note">' + esc(h.body) + '</p>' : '') +
-          (['unknown', 'failed'].includes(h.status)
-            ? action('retry:' + i, 'Повторить отправку', 'secondary small')
+          (h.error ? '<p class="note">' + esc(h.error) + '</p>' : '') +
+          (!demo && group.canPost !== false && ['unknown', 'failed', 'off'].includes(h.status)
+            ? action('retry:' + i, h.status === 'off' ? 'Отправить в Telegram' : 'Повторить отправку', 'secondary small')
             : '') +
           '</div>',
       )
@@ -684,11 +691,13 @@ function connectionFields() {
   if (!group.bot) return '<p>Для подключения настройте SYSAT_PASSWORD, BOT_TOKEN и BOT_CHAT в Vercel. Для списка участников добавьте API_ID и API_HASH. Для каналов они обязательны. Без них доступны только события группы за последние сутки.</p>' +
     '<label class="field">Пароль ведущего<input type="password" autocomplete="off" id="operator"></label>' +
     action('bot', 'Подключить Telegram');
-  if (group.channel) return '<p>Канал: ' + esc(group.name) + ' · Загружено подписчиков: ' + group.members.length + '</p>' +
+  const info = shared ? '<p>Общий профиль · изменения сохраняются на сервере.</p>' :
+    '<p>Только этот браузер. Для общего профиля настройте REDIS_URL в Vercel.</p>';
+  if (group.channel) return info + '<p>Канал: ' + esc(group.name) + ' · Загружено подписчиков: ' + group.members.length + '</p>' +
     '<p class="note">Telegram может вернуть неполный список. В розыгрыше участвуют только выбранные из загруженных подписчиков.</p>' +
     (group.canPost ? '' : '<p>Для публикации дайте боту право отправлять сообщения в канал и обновите список.</p>') +
     action('sync', 'Обновить подписчиков') + action('disconnect', 'Отключить бота', 'secondary');
-  return '<p>' + esc(group.name) + ' · ' + group.members.length + ' участников · ' +
+  return info + '<p>' + esc(group.name) + ' · ' + group.members.length + ' участников · ' +
     (group.mode === 'roster' ? 'Список группы' : 'По событиям') + '</p>' +
     (group.more ? '<p>Есть ещё события. Обновите список повторно.</p>' : '') +
     action('sync', 'Обновить участников') + action('disconnect', 'Отключить бота', 'secondary');
@@ -770,6 +779,8 @@ async function handle(key, el) {
         loadState(await api(name, data));
         if ($('dialog').open) preferences('tg');
         if (!group.bot) toast('Бот отключён');
+        else if (!shared) toast('Только этот браузер: для общего профиля нужен REDIS_URL.');
+        else if (!s.notify) toast('Автоотправка выключена. Проверьте настройки сообщения и права бота.');
       } finally {
         el.textContent = label;
         el.disabled = false;
@@ -805,7 +816,7 @@ async function handle(key, el) {
     case 'fair':
       return modal(
         'Как выбирается победитель?',
-        '<p>Сначала сервер формирует список уникальных ID и, если включено исключение, убирает победителей этой серии.</p><p>Затем Python secrets.choice выбирает один ID с помощью криптографического генератора операционной системы. Шанс у каждого одинаковый: 1 из N.</p><p>Результат сохраняется до анимации. Длительность, порядок карточек и наличие фото не влияют на исход. Это локальная история, а не независимый аудит.</p>' +
+        '<p>Сначала браузер формирует список уникальных ID и, если включено исключение, убирает победителей этой серии.</p><p>Затем браузер выбирает один ID с помощью Web Crypto. Шанс у каждого одинаковый: 1 из N.</p><p>Результат сохраняется до анимации. Длительность, порядок карточек и наличие фото не влияют на исход. История не заменяет независимый аудит.</p>' +
           action('close', 'Понятно'),
       );
     case 'people':
