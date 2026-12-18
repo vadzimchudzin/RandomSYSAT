@@ -823,6 +823,8 @@ pre {
     grid-template-columns: 1fr;
   }
   #telegram {
+    transition-property: background, color, transform;
+    gap: 0;
     font-size: 0;
     padding: 0 0.7rem;
   }
@@ -893,12 +895,6 @@ pre {
   }
   .tag {
     display: none;
-  }
-  .stack > *:nth-child(n + 8):not(:last-child) {
-    display: none;
-  }
-  footer {
-    font-size: 0.74rem;
   }
   dialog {
     padding: 1.15rem;
@@ -1166,4 +1162,73 @@ body:has(#tv:not([hidden])) { overflow: hidden; }
   .glyphPicker { grid-template-columns: repeat(5, 1fr); }
   .photoField { gap: .65rem; }
   #clearPhoto { margin: .5rem 0 0; }
+}
+
+/* Keep all avatars, including the remaining count, visible after rotation. */
+@media (max-width: 1050px) {
+  .stack { width: 100%; justify-content: flex-start; }
+  .stack > * { flex-shrink: 1; min-width: 0; height: auto; aspect-ratio: 1; }
+  .stack .more { flex-shrink: 0; }
+  .panelTitle, .modalTitle { gap: .6rem; flex-wrap: wrap; }
+  .panelTitle button, .modalTitle .box { flex: none; }
+  #caption { flex-wrap: wrap; padding-inline: 1rem; overflow-wrap: anywhere; }
+  #caption b { min-width: 0; }
+  dialog { max-height: 94dvh; overscroll-behavior: contain; }
+  #content :is(input:not([type=checkbox],[type=radio]), select, textarea) { font-size: 16px; }
+  .tab, .glyphPicker label, .small, .modalTitle .box, #tgPanel button { min-height: 42px; }
+  .modalTitle .box { width: 42px; }
+  .photoField > div:last-child { min-width: 0; }
+  .photoField label { height: auto; padding: .5rem .7rem; text-align: center; }
+  #toast { width: max-content; overflow-wrap: anywhere; }
+}
+@media (max-width: 570px) {
+  .brand { width: clamp(6rem, 29vw, 8.4rem); }
+  .actions, .top .gap { gap: .35rem; }
+  #telegram, .box { width: 40px; height: 40px; padding: 0; }
+  .stage { padding-top: .7rem; }
+  .top { position: static; margin-inline: .65rem; gap: .3rem; flex-wrap: wrap; }
+  .mainTitle { margin-top: 1rem; }
+  #mode, #preview { padding: .45rem .55rem; min-height: 40px; }
+  #mode { gap: .35rem; }
+  #controls { padding-inline: .7rem; }
+  #controls .primary { padding: .4rem .65rem; line-height: 1.25; }
+  #speed { flex: none; white-space: nowrap; gap: .3rem; }
+  .panelTitle h2 { flex-wrap: wrap; }
+  footer { font-size: .8rem; gap: .8rem; flex-wrap: wrap; padding-bottom: env(safe-area-inset-bottom); }
+  dialog { padding: 1rem; }
+  .modalTitle { flex-wrap: nowrap; }
+  #photoSample { width: 5rem; height: 5rem; }
+  #photoSample img { max-height: 5rem; }
+  .links { flex-wrap: wrap; gap: .5rem; }
+  #tvDescription:not(:empty) { max-width: 88vw; font-size: clamp(11px, 3vw, 15px); }
+  #tvPrize.compact { font-size: 3.8vw; }
+  .tvSignal { font-size: 10px; }
+}
+@media (max-width: 370px) {
+  #controls .primary { font-size: .9rem; }
+  #go .icon { display: none; }
+  .panel { padding: .8rem; }
+  #content .pair { grid-template-columns: 1fr; }
+}
+@media (max-width: 1050px), (max-height: 600px) {
+  .stage:is(:fullscreen, .theater) { overflow-y: auto; justify-content: safe center; }
+  .stage:is(:fullscreen, .theater) #window {
+    flex: none;
+    --card: clamp(8rem, 31dvh, 13rem);
+    --height: calc(var(--card) * 1.24);
+    height: calc(var(--height) + 2rem);
+  }
+}
+@media (max-width: 1050px) and (orientation: portrait) {
+  .tvTop { top: 2%; }
+  .spotlight { inset: 15% 5vw 48%; gap: 1dvh; }
+  .tvReel { top: 52%; height: 32%; }
+  .tvQueue { top: 86%; bottom: 3%; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .stage:is(:fullscreen, .theater) { padding-block: .5rem; }
+  .stage:is(:fullscreen, .theater) .top { position: static; margin-inline: .75rem; }
+  .stage:is(:fullscreen, .theater) .mainTitle { margin-top: .25rem; }
+  .stage:is(:fullscreen, .theater) h1 { font-size: 1.35rem; }
+  .stage:is(:fullscreen, .theater) #window { margin-block: .3rem; }
 }
