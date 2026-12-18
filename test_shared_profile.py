@@ -58,3 +58,14 @@ class SharedProfileTests(unittest.TestCase):
         result = client.post(url, headers=auth, json=dict(action='profile'))
         self.assertEqual(result.json['snapshot'], self.snapshot)
         self.db.hget.assert_called_with('sysat:v1:7:-42', 'snapshot')
+
+    @patch.dict(os.environ, {'SYS_REDIS_URL': 'redis://localhost'}, clear=True)
+    @patch('shared_profile.database')
+    def test_prefixed_redis_url(self, database):
+        from shared_profile import profile
+        database.return_value = self.db
+        profile({'action': 'profile'}, '7:demo', '-42', Mock())
+        database.assert_called_once_with('redis://localhost')
+        with patch.dict(os.environ, REDIS_URL='redis://primary'):
+            profile({'action': 'profile'}, '7:demo', '-42', Mock())
+        database.assert_called_with('redis://primary')

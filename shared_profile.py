@@ -90,7 +90,7 @@ def deliver(db, key, make_bot):
 
 
 def profile(data, token, chat, make_bot):
-    url = os.getenv('REDIS_URL')
+    url = os.getenv('REDIS_URL') or os.getenv('SYS_REDIS_URL')
     if not url:
         if data['action'] == 'profile':
             return {'shared': False}
