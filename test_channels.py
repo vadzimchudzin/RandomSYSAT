@@ -61,3 +61,26 @@ class ChannelTests(unittest.TestCase):
         for kind in ('group', 'supergroup'):
             self.chat['type'] = kind
             self.assertEqual(self.bot(mode='events').sync()['mode'], 'events')
+
+
+class PhotoTests(unittest.TestCase):
+    @patch('bot_io.urlopen')
+    def test_photo_upload(self, request):
+        from email.parser import BytesParser
+        from io import BytesIO
+        bot = Bot.__new__(Bot)
+        bot.channel, bot.chat, bot._token = False, -42, 'test'
+        request.return_value.__enter__.return_value = BytesIO(b'{"result":{}}')
+        photo = 'data:image/jpeg;base64,/9j/2Q=='
+        bot.send('Приз 🏆', photo)
+        req = request.call_args.args[0]
+        self.assertTrue(req.full_url.endswith('/sendPhoto'))
+        message = BytesParser().parsebytes(b'Content-Type: ' + req.get_header('Content-type').encode()
+                                           + b'\r\n\r\n' + req.data)
+        parts = {part.get_param('name', header='content-disposition'): part.get_payload(decode=True)
+                 for part in message.get_payload()}
+        self.assertEqual(parts, dict(chat_id=b'-42', caption='Приз 🏆'.encode(), photo=b'\xff\xd8\xff\xd9'))
+        for body, picture in [('x' * 1025, photo), ('winner', 'bad')]:
+            with self.assertRaises(BotError):
+                bot.send(body, picture)
+        request.assert_called_once()

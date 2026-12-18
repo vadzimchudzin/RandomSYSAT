@@ -1,5 +1,7 @@
 """Manual import from a dedicated Telegram bot. Never serialize the token."""
 import asyncio
+import base64
+import secrets
 import json
 import re
 from urllib.error import HTTPError
@@ -46,9 +48,19 @@ class Bot:
         self.name = me['username']
         self.key = f"bot-{me['id']}-{self.chat}"
 
-    def call(self, method, **payload):
+    def call(self, method, *, jpeg=None, **payload):
         url = f'https://api.telegram.org/bot{self._token}/{method}'
-        req = Request(url, json.dumps(payload).encode(), {'Content-Type': 'application/json'})
+        if jpeg is None:
+            data, content_type = json.dumps(payload).encode(), 'application/json'
+        else:
+            boundary = secrets.token_hex(24)
+            content_type = 'multipart/form-data; boundary=' + boundary
+            fields = ''.join(f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'
+                             for key, value in payload.items())
+            header = (fields + f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; '
+                      'filename="prize.jpg"\r\nContent-Type: image/jpeg\r\n\r\n')
+            data = header.encode() + jpeg + f'\r\n--{boundary}--\r\n'.encode()
+        req = Request(url, data, {'Content-Type': content_type})
         try:
             with urlopen(req, timeout=12) as response:
                 return json.load(response)['result']
@@ -65,9 +77,22 @@ class Bot:
             raise BotError('Назначьте бота администратором группы или канала.')
         return member
 
-    def send(self, body):
+    def send(self, body, picture=None):
         if self.channel and not self._admin().get('can_post_messages'):
             raise BotError('Дайте боту право публиковать сообщения в канале.')
+        if picture:
+            prefix = 'data:image/jpeg;base64,'
+            if not isinstance(picture, str) or not picture.startswith(prefix):
+                raise BotError('Выберите фото приза заново.')
+            if len(body) > 1024:
+                raise BotError('Сократите подпись к фото до 1024 символов.')
+            try:
+                jpeg = base64.b64decode(picture[len(prefix):], validate=True)
+            except ValueError:
+                raise BotError('Не удалось прочитать фото приза.') from None
+            if not jpeg.startswith(b'\xff\xd8\xff'):
+                raise BotError('Выберите фото приза заново.')
+            return self.call('sendPhoto', jpeg=jpeg, chat_id=self.chat, caption=body)
         self.call('sendMessage', chat_id=self.chat, text=body, link_preview_options={'is_disabled': True})
 
     async def _users(self, tg):

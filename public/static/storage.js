@@ -139,7 +139,8 @@ async function api(action, data = {}) {
         pending.status = 'sending';
         await record(group.id, saved);
         try {
-          await telegram('send', { group: { id: group.id }, body: pending.body });
+          await telegram('send', { group: { id: group.id }, body: pending.body,
+            picture: state.pictures[pending.pictureIndex] });
           pending.status = 'sent';
         } catch (e) {
           pending.error = e.message;
@@ -153,8 +154,18 @@ async function api(action, data = {}) {
     if (action === 'settings') {
       const { upload, ...settings } = data;
       if (settings.rounds.length > 100) throw new Error('Максимум 100 раундов.');
+      const previousPictures = state.pictures;
       Object.assign(state, settings);
       state.pictures = state.pictures.map(p => p === '@upload' ? upload : p);
+      // Reference the original photo without duplicating large JPEGs in the shared snapshot.
+      for (const item of state.history) {
+        if (item.pictureIndex == null) continue;
+        const index = state.pictures.indexOf(previousPictures[item.pictureIndex]);
+        if (index >= 0) item.pictureIndex = index;
+        else if (['pending', 'sending'].includes(item.status))
+          throw new Error('Дождитесь отправки фото перед изменением приза.');
+        else delete item.pictureIndex;
+      }
     } else if (action === 'draw') {
       if (state.revealed) throw new Error('Раунд уже сыгран.');
       const pool = eligible();
@@ -165,7 +176,10 @@ async function api(action, data = {}) {
         winner: winner.name + (winner.handle ? ' @' + winner.handle : '') };
       const body = state.template.replace(/{(winner|round|prize|description)}/g, (_, key) => values[key]);
       if (body.length > 4000) throw new Error('Сократите сообщение.');
-      state.history.unshift({ id: crypto.randomUUID(), winner, prize, description, body,
+      const pictureIndex = group.bot && state.pictures[state.index] ? state.index : undefined;
+      if (state.notify && pictureIndex != null && [...body].length > 1024)
+        throw new Error('Сократите подпись к фото до 1024 символов с учётом имени и приза.');
+      state.history.unshift({ id: crypto.randomUUID(), winner, prize, description, body, pictureIndex,
         series: state.series, number: state.index + 1, count: pool.length, created: now,
         due: now + state.seconds + 1, status: state.notify && group.bot ? 'pending' : 'off' });
       state.revealed = true;
@@ -179,6 +193,8 @@ async function api(action, data = {}) {
     } else if (action === 'retry') {
       const item = state.history.find(h => h.id === data.id && ['failed','unknown','off'].includes(h.status));
       if (!item) throw new Error('Проверьте статус сообщения.');
+      if (item.pictureIndex != null && [...item.body].length > 1024)
+        throw new Error('Подпись длиннее 1024 символов. Отправьте результат вручную.');
       Object.assign(item, { status: 'pending', due: now, error: '' });
     } else throw new Error('Действие недоступно.');
     await persist(saved, s.revision);

@@ -666,6 +666,7 @@ function preferences(section = 'app') {
       (demo ? '<p>В деморежиме сообщения не отправляются. Подключите группу или канал на вкладке «Telegram».</p>'
         : '<p>Отправитель — ' + (group.bot ? '@' + esc(group.bot) : 'подключённый аккаунт') +
           '. Получатель: <strong>' + esc(group.name) + '</strong>. До отправки оставьте приложение запущенным.</p>') +
+      '<p class="note">Если у приза есть фото, бот отправит его с текстом в подписи (до 1024 символов). Без фото отправит только текст.</p>' +
       '<label class="field">Текст сообщения<textarea id="template" maxlength="1000">' +
         esc(s.template) + '</textarea></label>' +
       '<div class="note">{winner} — имя и ник · {prize} — приз · {round} — раунд · {description} — описание приза</div></div>' +
@@ -780,7 +781,8 @@ async function handle(key, el) {
         if ($('dialog').open) preferences('tg');
         if (!group.bot) toast('Бот отключён');
         else if (!shared) toast('Только этот браузер: для общего профиля нужен REDIS_URL.');
-        else if (!s.notify) toast('Автоотправка выключена. Проверьте настройки сообщения и права бота.');
+        else if (group.canPost === false) toast('Дайте боту право публикации и обновите список.');
+        else if (!s.notify) toast('Откройте «Сообщение», включите публикацию и сохраните настройки.');
       } finally {
         el.textContent = label;
         el.disabled = false;

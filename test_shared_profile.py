@@ -69,3 +69,12 @@ class SharedProfileTests(unittest.TestCase):
         with patch.dict(os.environ, REDIS_URL='redis://primary'):
             profile({'action': 'profile'}, '7:demo', '-42', Mock())
         database.assert_called_with('redis://primary')
+
+    def test_photo_delivery(self):
+        state = self.snapshot['state']
+        state['pictures'] = ['first', 'second']
+        state['history'][0]['pictureIndex'] = 0
+        save(self.db, 'profile', self.snapshot, 1)
+        deliver(self.db, 'profile', lambda: self.bot)
+        deliver(self.db, 'profile', lambda: self.bot)
+        self.bot.send.assert_called_once_with('Winner', 'first')

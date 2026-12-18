@@ -30,7 +30,10 @@ def telegram():
         if data['action'] == 'send':
             if previous.get('id') != bot.key or not isinstance(data.get('body'), str):
                 return jsonify(error='Обновите группу.'), 409
-            bot.send(data['body'])
+            if data.get('picture'):
+                bot.send(data['body'], data['picture'])
+            else:
+                bot.send(data['body'])
             return jsonify(ok=True)
         group = bot.sync()
         if mode == 'events':

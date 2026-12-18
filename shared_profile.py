@@ -72,7 +72,14 @@ def deliver(db, key, make_bot):
         bot = make_bot()
         if bot.key != snapshot['group']['id']:
             raise ValueError('Адресат изменился. Проверьте BOT_CHAT.')
-        bot.send(item['body'])
+        index = item.get('pictureIndex')
+        if index is None:
+            bot.send(item['body'])
+        else:
+            pictures = snapshot['state'].get('pictures', [])
+            if type(index) is not int or not 0 <= index < len(pictures) or not pictures[index]:
+                raise ValueError('Фото приза недоступно.')
+            bot.send(item['body'], pictures[index])
     except ValueError as exc:
         status, error = 'unknown', str(exc)
     for _ in range(5):
